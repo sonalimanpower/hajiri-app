@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>हाज़िरी ऐप – Attendance & Salary</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,"Noto Sans Devanagari",sans-serif;margin:0;background:#f4f6f8;color:#222;font-size:14px}
+header{background:#1f3a5f;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header h1{font-size:18px;margin:0 16px 0 0}
+header input,header select{padding:5px;border-radius:4px;border:0;font-size:14px}
+.tabs{display:flex;gap:4px;padding:8px 16px 0;background:#fff}
+.tabs button{border-radius:6px 6px 0 0;background:#e8edf3;color:#1f3a5f}
+.tabs button.on{background:#1f3a5f;color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid #ddd}
+button{padding:7px 12px;border:0;border-radius:4px;background:#1f3a5f;color:#fff;cursor:pointer;font-size:13px}
+button.alt{background:#e8edf3;color:#1f3a5f}
+button.red{background:#c0392b}
+button.small{padding:3px 6px;font-size:11px}
+.mode{display:flex;gap:4px;background:#e8edf3;padding:4px;border-radius:6px}
+.mode label{cursor:pointer;font-weight:bold}
+.mode input{display:none}
+.mode span{display:inline-block;padding:6px 10px;border-radius:4px}
+.mode input:checked+span{background:#1f3a5f;color:#fff}
+.help{padding:8px 16px;background:#fff8e1;font-size:13px;border-bottom:1px solid #f0e0a0}
+.wrap{overflow:auto;padding:10px}
+table{border-collapse:collapse;background:#fff;font-size:12px}
+th,td{border:1px solid #999;padding:3px 4px;text-align:center;white-space:nowrap}
+th{background:#dfe6ee}
+td.name{text-align:left;font-weight:bold;min-width:150px}
+td.d{width:22px;cursor:pointer;font-weight:bold;user-select:none}
+td.d.A{background:#e06666}
+td.d.off{background:#ccc;cursor:default}
+td.num{text-align:right}
+td.quick input{width:140px;padding:4px;border:2px solid #f0b400;border-radius:3px;font-size:13px}
+td.quick input.bad{border-color:#c0392b;background:#fdecea}
+tr.hide{display:none}
+tr.new td.name{background:#c8f7c5}
+.badge{background:#27ae60;color:#fff;font-size:10px;padding:1px 4px;border-radius:3px;margin-left:4px}
+.st{padding:3px 8px;border-radius:10px;font-size:11px;font-weight:bold;cursor:pointer;border:0}
+.st.Paid{background:#27ae60;color:#fff}
+.st.Unpaid{background:#f39c12;color:#fff}
+tfoot td{font-weight:bold;background:#eef}
+.title-print{display:none}
+dialog{border:0;border-radius:8px;padding:16px;max-width:560px;width:95%}
+dialog label{display:block;margin:4px 0}
+#emp input,#emp select{width:100%;padding:4px;border:1px solid #bbb;border-radius:3px;font-size:12px}
+#emp td{padding:2px}
+#emp tr.new td{background:#e8fbe6}
+.colgrid{display:grid;grid-template-columns:1fr 70px 70px;gap:4px;align-items:center}
+.colgrid b{font-size:12px}
+.pane{display:none}.pane.on{display:block}
+.note{font-size:12px;color:#555}
+@media print{
+ @page{size:A4 landscape;margin:7mm}
+ header,.tabs,.bar,.help,.noprint,.np{display:none!important}
+ body{background:#fff}
+ .wrap{padding:0;overflow:visible}
+ .title-print{display:block;text-align:center}
+ .title-print h2{margin:0 0 4px}
+ tr.hide{display:table-row}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ table{font-size:9px;width:100%}
+ .st{background:none!important;color:#000!important;padding:0}
+}
+#gate{position:fixed;inset:0;background:linear-gradient(135deg,#1f3a5f,#0f9d58);display:flex;align-items:center;justify-content:center;z-index:999}
+#gate .box{background:#fff;border-radius:16px;padding:28px 26px;max-width:380px;width:92%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#gate h2{margin:6px 0 4px;color:#1f3a5f}#gate p{color:#555;font-size:13px;line-height:1.5}
+#gBtn{background:#fff;color:#333;border:1px solid #ccc;border-radius:24px;padding:11px 20px;font-size:15px;display:inline-flex;gap:10px;align-items:center;margin:12px 0}
+#gBtn img{width:20px}#gErr{color:#c0392b;font-size:13px;min-height:18px}
+#offBtn{background:none;color:#1f3a5f;text-decoration:underline;font-size:12px}
+.uchip{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:12px}
+.uchip img{width:26px;height:26px;border-radius:50%}
+#reauth{display:none;background:#fff3cd;padding:8px 16px;border-bottom:1px solid #f0d58a;font-size:13px}
+@media print{#gate,#reauth,.uchip{display:none!important}}
+</style>
+</head>
+<body>
+<div id="gate"><div class="box">
+ <img src="icon-192.png" width="72" height="72" alt="">
+ <h2>हाज़िरी ऐप</h2>
+ <p>कर्मचारियों की हाज़िरी, सैलरी, PF/ESI और कई क्लाइंट/साइट एक जगह।<br>Google (Gmail) से लॉगिन करते ही आपकी ID बन जाएगी और सारा डेटा <b>आपकी अपनी Google Drive की Sheet</b> में अपने आप सेव होगा।</p>
+ <button id="gBtn"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">Google से लॉगिन करें</button>
+ <div id="gErr"></div>
+ <button id="offBtn" style="display:none">बिना इंटरनेट, इसी डिवाइस का डेटा खोलें</button>
+</div></div>
+<header>
+ <h1>हाज़िरी और सैलरी</h1>
+ <label>महीना <select id="month"></select></label>
+ <label>साल <input id="year" type="number" style="width:80px"></label>
+ <label>क्लाइंट / साइट <select id="client" style="max-width:220px"></select></label>
+ <button class="small alt" id="clientBtn">क्लाइंट जोड़ें/बदलें</button>
+ <label>Invoice No. <input id="inv" style="width:200px" placeholder="SM2627009"></label>
+ <span id="syncSt" style="font-size:12px"></span> <button class="small" id="syncNow" style="background:#0f9d58">☁ अभी सेव</button> <button class="small alt" id="openSheet">Sheet खोलें</button>
+ <div class="uchip"><img id="uPic" alt="" style="display:none"><span id="uMail"></span><button class="small red" id="logoutBtn">लॉगआउट</button></div>
+</header>
+<div id="reauth">Google से जुड़ाव का समय खत्म हो गया है, बदलाव अभी इसी डिवाइस पर हैं। <button class="small" id="reauthBtn" style="background:#0f9d58">फिर से जोड़ें</button></div>
+<div class="tabs">
+ <button class="on" data-tab="pAtt">हाज़िरी शीट</button>
+ <button data-tab="pEmp">कर्मचारी विवरण</button>
+</div>
+
+<!-- ===== हाज़िरी ===== -->
+<div class="pane on" id="pAtt">
+<div class="bar">
+ <div class="mode">
+  <label><input type="radio" name="mode" value="A" checked><span>छुट्टी लिखूँ → बाकी P</span></label>
+  <label><input type="radio" name="mode" value="P"><span>Present लिखूँ → बाकी A</span></label>
+ </div>
+ <input id="search" placeholder="🔍 नाम खोजें..." style="padding:6px;width:170px">
+ <button class="alt" id="bulkBtn">सब पर / Profile पर लागू</button>
+ <button class="alt" id="colBtn">कॉलम चुनें (स्क्रीन / प्रिंट)</button>
+ <button class="alt" id="allPaid">सबको Paid</button>
+ <button id="printBtn">प्रिंट / PDF</button>
+ <button class="alt" id="csvBtn">Excel (CSV)</button>
+ <button class="alt" id="backupBtn">बैकअप</button>
+ <button class="alt" id="restoreBtn">रिस्टोर</button>
+ <input type="file" id="restoreFile" accept=".json" style="display:none">
+</div>
+<div class="help">
+ पीले बॉक्स में दिन लिखें, जैसे <b>5-14, 21</b>, और Enter दबाएँ; बाकी दिन अपने आप भरेंगे। खाने पर क्लिक करके P/A बदलें। <b>Paid/Unpaid</b> पर क्लिक करके स्टेटस बदलें।
+ <span style="background:#c8f7c5;padding:0 4px">हरा नाम</span> = नया कर्मचारी। कौन से कॉलम प्रिंट हों, वो "कॉलम चुनें" से तय करें।
+</div>
+<div class="wrap">
+ <div class="title-print"><h2>Attendance Sheet</h2><div id="ptitle"></div><br></div>
+ <table id="tbl"></table>
+</div>
+</div>
+
+<!-- ===== कर्मचारी विवरण ===== -->
+<div class="pane" id="pEmp">
+<div class="bar">
+ <button id="addEmp">+ नया कर्मचारी</button>
+ <button id="empSave">सेव करें</button>
+ <button class="alt" id="formBtn">🖨 खाली फ़ॉर्म प्रिंट (पेन से भरने के लिए)</button>
+ <span class="note">रेट का %: PF कर्मचारी <input id="dPfE" type="number" step="0.01" style="width:55px"> PF नियोक्ता <input id="dPfR" type="number" step="0.01" style="width:55px"> ESI कर्मचारी <input id="dEsiE" type="number" step="0.01" style="width:55px"> ESI नियोक्ता <input id="dEsiR" type="number" step="0.01" style="width:55px">
+ <button class="small alt" id="applyDef">खाली per-day अपने आप भरें</button> <button class="small alt" id="applyAll">सबका per-day दोबारा भरें</button></span>
+</div>
+<div class="help">
+ PF और ESI दोनों तरफ़ (कर्मचारी और नियोक्ता) का <b>रोज़ का ₹</b> भरें; महीने में उतने Present दिनों से अपने आप गुणा होगा। ऊपर % डालकर बटन दबाएँ तो रोज़ की मज़दूरी से per-day अपने आप बन जाएगा, फिर किसी का भी हाथ से बदल सकती हैं। "रोज़ कटौती ₹" = हर Present दिन पर कटने वाली फ़ीस। जुड़ने की तारीख इस महीने की हो तो कर्मचारी अपने आप <b>नया</b> दिखेगा, या "नया/पुराना" खुद चुनें।
+ यह सारी जानकारी सिर्फ़ इसी कंप्यूटर के ब्राउज़र में रहती है। बैकअप ज़रूर रखें।
+</div>
+<div class="wrap"><table id="emp"></table></div>
+</div>
+
+<dialog id="bulkDlg">
+ <h3>एक साथ लागू करें</h3>
+ <label>किन पर <select id="bulkWho" style="width:100%;padding:6px"></select></label>
+ <label>दिन (जैसे 5-14) <input id="bulkDays" style="width:100%;padding:6px" placeholder="5-14"></label>
+ <label>क्या लगाना है <select id="bulkVal" style="width:100%;padding:6px"><option value="A">A (छुट्टी)</option><option value="P">P (Present)</option></select></label>
+ <p class="note">सिर्फ़ इन दिनों पर लगेगा; बाकी दिन वैसे ही रहेंगे।</p>
+ <button id="bulkApply">लागू करें</button> <button class="alt" onclick="bulkDlg.close()">बंद</button>
+</dialog>
+
+<dialog id="colDlg">
+ <h3>कौन से कॉलम कहाँ दिखें</h3>
+ <div class="colgrid" id="colList"></div>
+ <p class="note">हाज़िरी के 1–31 दिन, नाम और Profile हमेशा रहते हैं।</p>
+ <button id="colSave">ठीक है</button>
+</dialog>
+
+<dialog id="formDlg">
+ <h3>खाली फ़ॉर्म प्रिंट</h3>
+ <label><input type="radio" name="ftype" value="table" checked> टेबल फ़ॉर्म (एक पेज पर कई कर्मचारी, A4 आड़ा)</label>
+ <label><input type="radio" name="ftype" value="single"> अलग फ़ॉर्म (हर कर्मचारी का अलग, एक पेज पर 2)</label>
+ <label>कितनी लाइनें / फ़ॉर्म <input id="fRows" type="number" value="15" style="width:80px"></label>
+ <label><input type="checkbox" id="fNames"> लिस्ट वाले कर्मचारियों के नाम और Profile पहले से छापें</label>
+ <p><b>कौन सी जानकारी माँगनी है</b></p>
+ <div id="fCols" style="columns:2"></div>
+ <br><button id="fPrint">प्रिंट करें</button> <button class="alt" onclick="formDlg.close()">बंद</button>
+</dialog>
+<dialog id="clientDlg">
+ <h3>क्लाइंट / साइट</h3>
+ <div id="clientList"></div>
+ <button class="alt" id="addClient">+ नया क्लाइंट</button>
+ <p class="note">हर कर्मचारी को "कर्मचारी विवरण" टैब में उसका क्लाइंट चुनें। हर क्लाइंट की हाज़िरी और Invoice No. अलग रहेगा।</p>
+ <button id="clientSave">सेव करें</button> <button class="alt" onclick="clientDlg.close()">बंद</button>
+</dialog>
+<script>
+const MONTHS=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+const $=id=>document.getElementById(id);
+const FIELDS=[ // कर्मचारी विवरण
+ ["name","नाम",170],["clientId","क्लाइंट / साइट",140],["profile","Profile",70],["father","पिता/पति का नाम",140],["aadhaar","आधार नं.",120],["mobile","मोबाइल",100],["esiNo","ESI नं.",110],["pfNo","PF / UAN नं.",120],
+ ["bank","बैंक",110],["acc","खाता नं.",130],["ifsc","IFSC",100],["rate","रोज़ की मज़दूरी ₹",80],
+ ["pfE","PF कर्मचारी ₹/दिन",70],["pfR","PF नियोक्ता ₹/दिन",70],["esiE","ESI कर्मचारी ₹/दिन",70],["esiR","ESI नियोक्ता ₹/दिन",70],
+ ["ded","रोज़ कटौती ₹",70],["dob","जन्म तिथि",120],["join","जुड़ने की तारीख",120],["isNew","नया/पुराना",90]
+];
+const BASE=[];
+let defs=Object.assign({pfE:12,pfR:13,esiE:0.75,esiR:3.25},JSON.parse(localStorage.getItem("att_defs")||"{}"));
+const pd=(rate,pct)=>Math.round((+rate||0)*(+pct||0))/100;
+const blank=()=>({clientId:"",father:"",aadhaar:"",mobile:"",esiNo:"",pfNo:"",bank:"",acc:"",ifsc:"",pfE:"",pfR:"",esiE:"",esiR:"",ded:0,dob:"",join:"",isNew:"auto"});
+function fillPD(e,force){[["pfE","pfE"],["pfR","pfR"],["esiE","esiE"],["esiR","esiR"]].forEach(([f,d])=>{if(force||e[f]===""||e[f]===undefined||e[f]===null)e[f]=pd(e.rate,defs[d]);});return e;}
+let clients=JSON.parse(localStorage.getItem("att_clients")||"null")||[{id:"c1",name:"CLIENT 1",place:""}];
+let emps=JSON.parse(localStorage.getItem("att_emps")||"null")||BASE.map((e,i)=>({id:"e"+i+"_"+Date.now(),name:e[0],profile:e[1],rate:e[2]}));
+emps=emps.map(e=>{const o=Object.assign(blank(),e);
+ if(e.pf!==undefined&&(e.pfE===undefined))o.pfE=pd(o.rate,e.pf); if(e.esi!==undefined&&(e.esiE===undefined))o.esiE=pd(o.rate,e.esi);
+ delete o.pf;delete o.esi;if(!o.clientId)o.clientId=clients[0].id;return fillPD(o,false);});
+
+// वैकल्पिक कॉलम: key, label, जगह (pre = दिनों से पहले, post = बाद), स्क्रीन डिफ़ॉल्ट, प्रिंट डिफ़ॉल्ट
+const COLS=[
+ ["mobile","Mobile","pre",0,0],["esiNo","ESI No.","pre",0,0],["pfNo","PF/UAN No.","pre",0,0],
+ ["bank","Bank","pre",0,0],["acc","A/c No.","pre",0,0],["ifsc","IFSC","pre",0,0],["dob","DOB","pre",0,0],
+ ["days","Total Wages (दिन)","post",1,1],["rate","Rate","post",1,1],["gross","Total Salary","post",1,1],
+ ["pfE","PF (कर्मचारी)","post",1,0],["esiE","ESI (कर्मचारी)","post",1,0],["dedAmt","कटौती","post",1,0],["net","Net Pay","post",1,0],
+ ["pfR","PF (नियोक्ता)","post",1,0],["esiR","ESI (नियोक्ता)","post",1,0],["ctc","कुल लागत (Salary+नियोक्ता)","post",0,0],["status","Status","post",1,0]
+];
+let colCfg=JSON.parse(localStorage.getItem("att_cols")||"null")||Object.fromEntries(COLS.map(c=>[c[0],{s:!!c[3],p:!!c[4]}]));
+COLS.forEach(c=>{if(!colCfg[c[0]])colCfg[c[0]]={s:!!c[3],p:!!c[4]};});
+
+let att={},paid={},invs={};
+const cSel=$("client");
+const cur=()=>cSel.value||"*";
+const cName=id=>{const c=clients.find(x=>x.id===id);return c?c.name+(c.place?" ("+c.place+")":""):"";};
+const vis=()=>emps.filter(e=>cur()==="*"||e.clientId===cur());
+function fillClients(){const v=localStorage.getItem("att_lastC")||cSel.value||clients[0].id;
+ cSel.innerHTML=`<option value="*">सभी क्लाइंट</option>`+clients.map(c=>`<option value="${c.id}">${esc(cName(c.id))}</option>`).join("");
+ cSel.value=[...cSel.options].some(o=>o.value===v)?v:clients[0].id;}
+const mSel=$("month"),yIn=$("year");
+MONTHS.forEach((m,i)=>mSel.add(new Option(m,i)));
+const now=new Date();
+mSel.value=localStorage.getItem("att_lastM")??now.getMonth();
+yIn.value=localStorage.getItem("att_lastY")??now.getFullYear();
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+const key=()=>"att_"+yIn.value+"_"+(+mSel.value+1);
+const days=()=>new Date(+yIn.value,+mSel.value+1,0).getDate();
+var esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function load(){
+ const d=JSON.parse(localStorage.getItem(key())||"{}");
+ att=d.att||{};paid=d.paid||{};invs=typeof d.inv==="string"?(d.inv?{[clients[0].id]:d.inv}:{}):(d.inv||{});
+ setInv();
+ localStorage.setItem("att_lastM",mSel.value);localStorage.setItem("att_lastY",yIn.value);
+ render();renderEmp();
+}
+function save(){
+ localStorage.setItem(key(),JSON.stringify({att,paid,inv:invs}));
+ localStorage.setItem("att_clients",JSON.stringify(clients));localStorage.setItem("att_lastC",cur());
+ localStorage.setItem("att_emps",JSON.stringify(emps));
+ localStorage.setItem("att_cols",JSON.stringify(colCfg));
+ localStorage.setItem("att_defs",JSON.stringify(defs));
+ autoSync();
+}
+function setInv(){const c=cur();$("inv").disabled=c==="*";$("inv").value=c==="*"?"":(invs[c]||"");}
+function row(id){let s=att[id]||"";const n=days();if(s.length<n)s+="P".repeat(n-s.length);return s.slice(0,n);}
+function isNew(e){
+ if(e.isNew==="new")return true;if(e.isNew==="old")return false;
+ if(!e.join)return false;const j=new Date(e.join);return j.getFullYear()==yIn.value&&j.getMonth()==mSel.value;
+}
+function calc(e,s0,pd0){
+ const s=s0??row(e.id),p=[...s].filter(c=>c==="P").length,gross=p*(+e.rate||0);
+ const m=f=>Math.round(p*(+e[f]||0));const pfE=m("pfE"),pfR=m("pfR"),esiE=m("esiE"),esiR=m("esiR"),dedAmt=m("ded");
+ return {s,p,gross,pfE,pfR,esiE,esiR,dedAmt,net:gross-pfE-esiE-dedAmt,ctc:gross+pfR+esiR,status:(pd0??paid[e.id])?"Paid":"Unpaid"};
+}
+function parseDays(txt,n){
+ const out=new Set();txt=txt.trim();if(!txt)return out;
+ const parts=txt.replace(/to/gi,"-").replace(/\s*-\s*/g,"-").split(/[,\s;]+/).filter(Boolean);
+ for(const p of parts){
+  const m=p.match(/^(\d+)-(\d+)$/);
+  if(m){let a=+m[1],b=+m[2];if(a>b)[a,b]=[b,a];if(a<1||b>n)return null;for(let i=a;i<=b;i++)out.add(i);}
+  else if(/^\d+$/.test(p)){const v=+p;if(v<1||v>n)return null;out.add(v);}
+  else return null;
+ }
+ return out;
+}
+function toText(s,ch){const r=[];let i=0;while(i<s.length){if(s[i]===ch){let j=i;while(j+1<s.length&&s[j+1]===ch)j++;r.push(i===j?`${i+1}`:`${i+1}-${j+1}`);i=j+1;}else i++;}return r.join(", ");}
+const cls=k=>(colCfg[k].s?"":"noprint-screen ")+(colCfg[k].p?"":"np");
+const shown=k=>colCfg[k].s||colCfg[k].p;
+
+function render(){
+ const n=days(),ch=mode();
+ const all=cur()==="*";
+ $("ptitle").innerHTML=`<b>Client / Site:</b> ${all?"All Clients":esc(cName(cur()))} &nbsp; <b>Month:</b> ${MONTHS[mSel.value]} &nbsp; <b>Year:</b> ${yIn.value}${all?"":` &nbsp; <b>Invoice No.</b> ${esc($("inv").value)}`}`;
+ const pre=COLS.filter(c=>c[2]==="pre"&&shown(c[0])),post=COLS.filter(c=>c[2]==="post"&&shown(c[0]));
+ let h="<thead><tr><th>S.No</th><th>Employee Name</th><th>Profile</th>"+(all?"<th>Client</th>":"");
+ pre.forEach(c=>h+=`<th class="${cls(c[0])}">${c[1]}</th>`);
+ h+=`<th class="noprint">${ch==="A"?"छुट्टी के दिन":"Present के दिन"}</th><th class="noprint"></th>`;
+ for(let d=1;d<=31;d++)h+=`<th>${d}</th>`;
+ post.forEach(c=>h+=`<th class="${cls(c[0])}">${c[1]}</th>`);
+ h+="</tr></thead><tbody>";
+ const tot={days:0,gross:0,pfE:0,pfR:0,esiE:0,esiR:0,dedAmt:0,net:0,ctc:0};
+ vis().forEach((e,i)=>{
+  const c=calc(e);["gross","pfE","pfR","esiE","esiR","dedAmt","net","ctc"].forEach(k=>tot[k]+=c[k]);tot.days+=c.p;
+  const nw=isNew(e);
+  h+=`<tr data-id="${e.id}" data-name="${esc(e.name.toLowerCase())}" class="${nw?"new":""}"><td>${i+1}</td><td class="name">${esc(e.name)}${nw?'<span class="badge">नया</span>':""}</td><td>${esc(e.profile)}</td>${all?`<td>${esc(cName(e.clientId))}</td>`:""}`;
+  pre.forEach(k=>h+=`<td class="${cls(k[0])}">${esc(e[k[0]])}</td>`);
+  h+=`<td class="quick noprint"><input value="${toText(c.s,ch)}" placeholder="जैसे 5-14, 21"></td>`;
+  h+=`<td class="noprint"><button class="small" data-all="P">सब P</button> <button class="small red" data-all="A">सब A</button></td>`;
+  for(let d=1;d<=31;d++)h+=d>n?`<td class="d off"></td>`:`<td class="d ${c.s[d-1]}" data-d="${d}">${c.s[d-1]}</td>`;
+  post.forEach(k=>{const kk=k[0];let v;
+   if(kk==="days")v=`<b>${c.p}</b>`;else if(kk==="rate")v=e.rate;else if(kk==="status")v=`<button class="st ${c.status}" data-st>${c.status}</button>`;else v=c[kk];
+   h+=`<td class="${cls(kk)} ${["gross","pfE","pfR","esiE","esiR","dedAmt","net","ctc"].includes(kk)?"num":""}">${v}</td>`;});
+  h+="</tr>";
+ });
+ h+=`</tbody><tfoot><tr><td colspan="${all?4:3}">कुल</td>`;
+ pre.forEach(c=>h+=`<td class="${cls(c[0])}"></td>`);
+ h+=`<td class="noprint"></td><td class="noprint"></td><td colspan="31"></td>`;
+ post.forEach(c=>{const k=c[0];h+=`<td class="${cls(k)} num">${tot[k]??""}</td>`;});
+ h+="</tr></tfoot>";
+ $("tbl").innerHTML=h;
+ // स्क्रीन पर छिपाने वाले कॉलम
+ document.querySelectorAll("#tbl .noprint-screen").forEach(el=>el.style.display="none");
+ filter();save();
+}
+// प्रिंट के समय स्क्रीन-छिपे लेकिन प्रिंट वाले कॉलम दिखाएँ
+window.addEventListener("beforeprint",()=>document.querySelectorAll("#tbl .noprint-screen:not(.np)").forEach(el=>el.style.display=""));
+window.addEventListener("afterprint",render);
+
+$("tbl").addEventListener("change",ev=>{
+ const inp=ev.target;if(!inp.matches("td.quick input"))return;
+ const id=inp.closest("tr").dataset.id,n=days(),ch=mode(),other=ch==="A"?"P":"A";
+ const set=parseDays(inp.value,n);
+ if(set===null){inp.classList.add("bad");alert("दिन सही नहीं लिखे। ऐसे लिखें: 5-14, 21, 29 (1 से "+n+" तक)");return;}
+ let s="";for(let d=1;d<=n;d++)s+=set.has(d)?ch:other;
+ att[id]=s;render();
+ const rows=[...document.querySelectorAll("#tbl tbody tr:not(.hide)")];const idx=rows.findIndex(r=>r.dataset.id===id);
+ if(rows[idx+1])rows[idx+1].querySelector("td.quick input").focus();
+});
+$("tbl").addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.matches("td.quick input"))ev.target.dispatchEvent(new Event("change",{bubbles:true}));});
+$("tbl").addEventListener("click",ev=>{
+ const tr=ev.target.closest("tr");if(!tr||!tr.dataset.id)return;const id=tr.dataset.id;
+ const b=ev.target.closest("button[data-all]");if(b){att[id]=b.dataset.all.repeat(days());render();return;}
+ if(ev.target.closest("[data-st]")){paid[id]=!paid[id];render();return;}
+ const td=ev.target.closest("td.d");if(!td||td.classList.contains("off"))return;
+ const d=+td.dataset.d,s=row(id).split("");s[d-1]=s[d-1]==="P"?"A":"P";att[id]=s.join("");render();
+});
+function filter(){const q=$("search").value.trim().toLowerCase();document.querySelectorAll("#tbl tbody tr").forEach(r=>r.classList.toggle("hide",!!q&&!r.dataset.name.includes(q)));}
+$("search").oninput=filter;
+$("search").onkeydown=e=>{if(e.key==="Enter"){const r=document.querySelector("#tbl tbody tr:not(.hide) td.quick input");if(r)r.focus();}};
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=render);
+mSel.onchange=load;yIn.onchange=load;$("inv").oninput=()=>{if(cur()!=="*")invs[cur()]=$("inv").value;render();};
+cSel.onchange=()=>{readEmp();setInv();render();renderEmp();};
+$("allPaid").onclick=()=>{if(confirm("इस महीने सबको Paid कर दें?")){vis().forEach(e=>paid[e.id]=true);render();}};
+
+// tabs
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+ document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id===b.dataset.tab));
+ if(b.dataset.tab==="pAtt"){readEmp();render();}else renderEmp();
+});
+
+// columns
+$("colBtn").onclick=()=>{
+ $("colList").innerHTML="<b>कॉलम</b><b>स्क्रीन</b><b>प्रिंट</b>"+COLS.map(c=>`<span>${c[1]}</span><input type="checkbox" data-k="${c[0]}" data-t="s" ${colCfg[c[0]].s?"checked":""}><input type="checkbox" data-k="${c[0]}" data-t="p" ${colCfg[c[0]].p?"checked":""}>`).join("");
+ $("colDlg").showModal();
+};
+$("colSave").onclick=()=>{document.querySelectorAll("#colList input").forEach(i=>colCfg[i.dataset.k][i.dataset.t]=i.checked);$("colDlg").close();render();};
+
+// bulk
+$("bulkBtn").onclick=()=>{
+ const profs=[...new Set(vis().map(e=>e.profile))];
+ $("bulkWho").innerHTML=`<option value="*">सभी कर्मचारी</option>`+profs.map(p=>`<option value="p:${esc(p)}">Profile: ${esc(p)}</option>`).join("")+vis().map(e=>`<option value="e:${e.id}">${esc(e.name)}</option>`).join("");
+ $("bulkDlg").showModal();
+};
+$("bulkApply").onclick=()=>{
+ const n=days(),set=parseDays($("bulkDays").value,n);
+ if(!set||!set.size){alert("दिन सही लिखें, जैसे 5-14");return;}
+ const w=$("bulkWho").value,v=$("bulkVal").value;
+ vis().filter(e=>w==="*"||w==="p:"+e.profile||w==="e:"+e.id).forEach(e=>{const s=row(e.id).split("");set.forEach(d=>s[d-1]=v);att[e.id]=s.join("");});
+ $("bulkDlg").close();render();
+};
+
+// employee details
+function renderEmp(){
+ ["pfE","pfR","esiE","esiR"].forEach(k=>$("d"+k[0].toUpperCase()+k.slice(1,-1)+k.slice(-1)).value=defs[k]);
+ let h="<thead><tr><th>क्रम</th>"+FIELDS.map(f=>`<th>${f[1]}</th>`).join("")+"<th></th></tr></thead><tbody>";
+ vis().forEach(e=>{const i=emps.indexOf(e);
+  h+=`<tr data-i="${i}" class="${isNew(e)?"new":""}"><td><button class="small alt" data-mv="-1">↑</button><button class="small alt" data-mv="1">↓</button> ${i+1}</td>`;
+  FIELDS.forEach(([k,,w])=>{
+   if(k==="isNew")h+=`<td><select data-f="isNew" style="width:${w}px"><option value="auto" ${e.isNew==="auto"?"selected":""}>अपने आप</option><option value="new" ${e.isNew==="new"?"selected":""}>नया</option><option value="old" ${e.isNew==="old"?"selected":""}>पुराना</option></select></td>`;
+   else if(k==="clientId")h+=`<td><select data-f="clientId" style="width:${w}px">${clients.map(c=>`<option value="${c.id}" ${c.id===e.clientId?"selected":""}>${esc(cName(c.id))}</option>`).join("")}</select></td>`;
+   else if(k==="join"||k==="dob")h+=`<td><input type="date" data-f="${k}" value="${esc(e[k])}" style="width:${w}px"></td>`;
+   else{const num=["rate","pfE","pfR","esiE","esiR","ded"].includes(k);h+=`<td><input data-f="${k}" ${num?'type="number" step="0.01"':""} value="${esc(e[k])}" style="width:${w}px"></td>`;}
+  });
+  h+=`<td><button class="small red" data-del>✕</button></td></tr>`;
+ });
+ $("emp").innerHTML=h+"</tbody>";
+}
+function readEmp(){
+ document.querySelectorAll("#emp tbody tr").forEach(tr=>{const e=emps[tr.dataset.i];if(!e)return;
+  tr.querySelectorAll("[data-f]").forEach(inp=>{const f=inp.dataset.f;let v=inp.value.trim();
+   if(["rate","pfE","pfR","esiE","esiR","ded"].includes(f))v=v===""?"":+v||0;else if(["name","profile","ifsc","bank"].includes(f))v=v.toUpperCase();e[f]=v;});});
+}
+$("emp").addEventListener("click",ev=>{
+ const tr=ev.target.closest("tr");if(!tr||tr.dataset.i===undefined)return;const i=+tr.dataset.i;readEmp();
+ if(ev.target.dataset.mv){const j=i+ +ev.target.dataset.mv;if(j>=0&&j<emps.length)[emps[i],emps[j]]=[emps[j],emps[i]];renderEmp();}
+ if(ev.target.hasAttribute("data-del")&&confirm((emps[i].name||"यह कर्मचारी")+" को हटाएँ?")){emps.splice(i,1);renderEmp();}
+});
+$("emp").addEventListener("change",()=>{readEmp();save();});
+$("addEmp").onclick=()=>{readEmp();const t=new Date();emps.push(Object.assign(blank(),{id:"e"+Date.now(),clientId:cur()==="*"?clients[0].id:cur(),name:"",profile:"",rate:565,join:t.toISOString().slice(0,10)}));fillPD(emps[emps.length-1],false);renderEmp();};
+$("empSave").onclick=()=>{readEmp();emps=emps.filter(e=>e.name);save();renderEmp();alert("सेव हो गया");};
+["PfE","PfR","EsiE","EsiR"].forEach(id=>$("d"+id).onchange=()=>{defs={pfE:+$("dPfE").value||0,pfR:+$("dPfR").value||0,esiE:+$("dEsiE").value||0,esiR:+$("dEsiR").value||0};save();});
+$("applyDef").onclick=()=>{readEmp();emps.forEach(e=>fillPD(e,false));renderEmp();save();};
+$("applyAll").onclick=()=>{if(!confirm("सभी कर्मचारियों का PF/ESI per-day ऊपर वाले % से दोबारा भर दें? हाथ से बदले हुए रेट बदल जाएँगे।"))return;readEmp();emps.forEach(e=>fillPD(e,true));renderEmp();save();};
+
+// export
+$("printBtn").onclick=()=>{$("search").value="";filter();window.print();};
+$("csvBtn").onclick=()=>{
+ const n=days(),pre=COLS.filter(c=>c[2]==="pre"&&colCfg[c[0]].p),post=COLS.filter(c=>c[2]==="post"&&colCfg[c[0]].p);
+ const all=cur()==="*";const head=["S.No","Employee Name","Profile",...(all?["Client"]:[]),...pre.map(c=>c[1])];for(let d=1;d<=n;d++)head.push(d);head.push(...post.map(c=>c[1]));
+ const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+ const lines=[q(`Client: ${all?"All":cName(cur())}, Month: ${MONTHS[mSel.value]} ${yIn.value}${all?"":", Invoice No. "+$("inv").value}`),head.map(q).join(",")];
+ vis().forEach((e,i)=>{const c=calc(e);const r=[i+1,e.name,e.profile,...(all?[cName(e.clientId)]:[]),...pre.map(k=>e[k[0]]),...c.s.split("")];
+  post.forEach(k=>{const kk=k[0];r.push(kk==="days"?c.p:kk==="rate"?e.rate:c[kk]);});lines.push(r.map(q).join(","));});
+ dl("\ufeff"+lines.join("\n"),`Attendance_${all?"All":cName(cur()).replace(/\W+/g,"_")}_${MONTHS[mSel.value]}_${yIn.value}.csv`,"text/csv");
+};
+$("backupBtn").onclick=()=>{readEmp();save();const all={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("att_"))all[k]=localStorage.getItem(k);}dl(JSON.stringify(all),"Attendance_Backup.json","application/json");};
+$("restoreBtn").onclick=()=>$("restoreFile").click();
+$("restoreFile").onchange=ev=>{const f=ev.target.files[0];if(!f)return;f.text().then(t=>{const all=JSON.parse(t);Object.entries(all).forEach(([k,v])=>localStorage.setItem(k,v));emps=(JSON.parse(localStorage.getItem("att_emps")||"null")||emps).map(e=>Object.assign(blank(),e));colCfg=JSON.parse(localStorage.getItem("att_cols")||"null")||colCfg;reloadAll();alert("रिस्टोर हो गया");});};
+function dl(data,name,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();}
+
+// ===== खाली फ़ॉर्म =====
+const FORM_COLS=[["name","Employee Name / नाम",1],["father","Father/Husband Name / पिता-पति का नाम",1],["profile","Profile / पद",1],["mobile","Mobile No. / मोबाइल",1],["aadhaar","Aadhaar No. / आधार",1],["esiNo","ESI No.",1],["pfNo","PF / UAN No.",1],["bank","Bank Name / बैंक",1],["acc","Bank A/c No. / खाता नं.",1],["ifsc","IFSC Code",1],["rate","Per Day Wages / रोज़ की मज़दूरी",1],["join","Date of Joining / जुड़ने की तारीख",1],["dob","Date of Birth / जन्म तिथि",1],["address","Address / पता",0],["nominee","Nominee / नॉमिनी",0],["sign","Signature / हस्ताक्षर",1]];
+$("formBtn").onclick=()=>{$("fCols").innerHTML=FORM_COLS.map(c=>`<label><input type="checkbox" value="${c[0]}" ${c[2]?"checked":""}> ${c[1]}</label>`).join("");$("formDlg").showModal();};
+$("fPrint").onclick=()=>{
+ readEmp();
+ const type=document.querySelector('input[name=ftype]:checked').value;
+ const cols=FORM_COLS.filter(c=>document.querySelector(`#fCols input[value="${c[0]}"]`).checked);
+ const pre=$("fNames").checked;let n=Math.max(1,+$("fRows").value||15);
+ const list=pre?vis():[];if(pre)n=Math.max(n,list.length);
+ const firm="SONALI MANPOWER ENTERPRISES";
+ let body,css;
+ if(type==="table"){
+  css=`@page{size:A4 landscape;margin:8mm}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #000;padding:2px 3px;text-align:center}th{background:#e5e5e5}td{height:30px}`;
+  body=`<h2>${firm}</h2><h3>Employee Details Form / कर्मचारी विवरण फ़ॉर्म</h3><p>Site / Department: ${pre&&cur()!=="*"?esc(cName(cur())):"______________________"} &nbsp; Month: ___________ &nbsp; Date: ___________</p><table><thead><tr><th>S.No</th>${cols.map(c=>`<th>${c[1].replace(" / ","<br>")}</th>`).join("")}</tr></thead><tbody>`;
+  for(let i=0;i<n;i++){const e=list[i];body+=`<tr><td>${i+1}</td>${cols.map(c=>`<td>${e&&(c[0]==="name"||c[0]==="profile")?esc(e[c[0]]):""}</td>`).join("")}</tr>`;}
+  body+=`</tbody></table><p style="margin-top:18px">Verified by / जाँचकर्ता: ____________________ &nbsp;&nbsp;&nbsp; Authorized Signatory: ____________________</p>`;
+ }else{
+  css=`@page{size:A4 portrait;margin:10mm}.f{border:2px solid #000;padding:10px 14px;height:128mm;margin-bottom:5mm;page-break-inside:avoid}.f:nth-child(2n){page-break-after:always}.r{display:flex;border-bottom:1px solid #000;padding:6px 0 2px;font-size:12px}.r b{width:42%}.r span{flex:1}.box{width:28mm;height:34mm;border:1px solid #000;float:right;text-align:center;font-size:10px;padding-top:12mm;margin-left:8px}`;
+  body="";for(let i=0;i<n;i++){const e=list[i];
+   body+=`<div class="f"><div class="box">Photo<br>फ़ोटो</div><h3 style="margin:0">${firm}</h3><div style="font-size:12px;margin-bottom:6px">Employee Details Form / कर्मचारी विवरण फ़ॉर्म</div>`+
+   cols.map(c=>`<div class="r"><b>${c[1]}</b><span>${e&&(c[0]==="name"||c[0]==="profile")?esc(e[c[0]]):""}</span></div>`).join("")+`</div>`;}
+ }
+ const w=window.open("","_blank");
+ w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Blank Form</title><style>body{font-family:Arial,"Noto Sans Devanagari",sans-serif}h2,h3{text-align:center;margin:2px}${css}</style></head><body>${body}<script>setTimeout(()=>print(),300)<\/script></body></html>`);
+ w.document.close();$("formDlg").close();
+};
+
+// ===== क्लाइंट =====
+function drawClients(){$("clientList").innerHTML=clients.map((c,i)=>`<div data-i="${i}" style="display:flex;gap:6px;margin-bottom:4px"><input value="${esc(c.name)}" data-f="name" placeholder="क्लाइंट का नाम" style="flex:2;padding:5px"><input value="${esc(c.place||"")}" data-f="place" placeholder="जगह (जैसे AJMER)" style="flex:1;padding:5px"><button class="small red" data-del>✕</button></div>`).join("");}
+function readClients(){document.querySelectorAll("#clientList div").forEach(d=>{const c=clients[d.dataset.i];d.querySelectorAll("input").forEach(i=>c[i.dataset.f]=i.value.trim().toUpperCase());});}
+$("clientBtn").onclick=()=>{drawClients();$("clientDlg").showModal();};
+$("addClient").onclick=()=>{readClients();clients.push({id:"c"+Date.now(),name:"",place:""});drawClients();};
+$("clientList").onclick=ev=>{if(!ev.target.hasAttribute("data-del"))return;readClients();const i=+ev.target.closest("div").dataset.i,c=clients[i];
+ const n=emps.filter(e=>e.clientId===c.id).length;if(n){alert(`इस क्लाइंट में ${n} कर्मचारी हैं। पहले उन्हें दूसरे क्लाइंट में डालें।`);return;}
+ if(clients.length===1){alert("कम से कम एक क्लाइंट रहना चाहिए।");return;}
+ if(confirm((c.name||"यह क्लाइंट")+" हटाएँ?")){clients.splice(i,1);drawClients();}};
+$("clientSave").onclick=()=>{readClients();clients=clients.filter(c=>c.name);if(!clients.length)clients=[{id:"c1",name:"CLIENT 1",place:""}];
+ emps.forEach(e=>{if(!clients.some(c=>c.id===e.clientId))e.clientId=clients[0].id;});$("clientDlg").close();fillClients();setInv();render();renderEmp();};
+
+// ===== Google लॉगिन + अपनी Drive में Sheet =====
+const GOOGLE_CLIENT_ID="135707821463-0v5s98g9acvnff859nafu64ltvvni0vc.apps.googleusercontent.com";
+const SHEET_TITLE="हाज़िरी ऐप डेटा";
+const TABS=["Clients","Employees","Attendance","_DATA"];
+let gTok=null,gExp=0,syncTimer=null,lastSent=localStorage.getItem("hk_last")||"",busy=false;
+let user=JSON.parse(localStorage.getItem("hk_user")||"null");
+let sheetId=localStorage.getItem("hk_sheet")||"";
+function setSt(t,c){$("syncSt").textContent=t;$("syncSt").style.color=c||"#fff";}
+function gather(){const all={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("att_")&&!/^att_last/.test(k))all[k]=localStorage.getItem(k);}return all;}
+const dirty=()=>JSON.stringify(gather())!==lastSent;
+function tables(){
+ const C=[["Client ID","Client Name","Place","Employees"]];clients.forEach(c=>C.push([c.id,c.name,c.place||"",emps.filter(e=>e.clientId===c.id).length]));
+ const E=[["Emp ID","Client","Name","Profile","Father/Husband","Aadhaar","Mobile","ESI No","PF/UAN No","Bank","A/c No","IFSC","Rate/Day","PF Emp/Day","PF Employer/Day","ESI Emp/Day","ESI Employer/Day","Deduction/Day","DOB","Joining","New/Old"]];
+ emps.forEach(e=>E.push([e.id,cName(e.clientId),e.name,e.profile,e.father,e.aadhaar,e.mobile,e.esiNo,e.pfNo,e.bank,e.acc,e.ifsc,e.rate,e.pfE,e.pfR,e.esiE,e.esiR,e.ded,e.dob,e.join,e.isNew]));
+ const A=[["Year","Month","Client","Invoice No","Emp ID","Name","Profile"].concat(Array.from({length:31},(_,i)=>String(i+1)),["Days Present","Rate","Total Salary","PF Emp","ESI Emp","Deduction","Net Pay","PF Employer","ESI Employer","Total Cost","Status"])];
+ Object.keys(localStorage).filter(k=>/^att_\d{4}_\d{1,2}$/.test(k)).sort().forEach(k=>{
+  const [,y,m]=k.split("_");const d=JSON.parse(localStorage.getItem(k)||"{}");const n=new Date(+y,+m,0).getDate();
+  const iv=typeof d.inv==="string"?{[clients[0].id]:d.inv}:(d.inv||{});
+  emps.forEach(e=>{const raw=(d.att||{})[e.id];if(raw===undefined)return;let s=raw;if(s.length<n)s+="P".repeat(n-s.length);s=s.slice(0,n);
+   const c=calc(e,s,!!(d.paid||{})[e.id]);const dd=s.split("");while(dd.length<31)dd.push("");
+   A.push([y,MONTHS[m-1],cName(e.clientId),iv[e.clientId]||"",e.id,e.name,e.profile].concat(dd,[c.p,e.rate,c.gross,c.pfE,c.esiE,c.dedAmt,c.net,c.pfR,c.esiR,c.ctc,c.status]));});
+ });
+ return {clients:C,employees:E,attendance:A};
+}
+function gAuth(prompt){return new Promise((res,rej)=>{
+ if(!(window.google&&google.accounts&&google.accounts.oauth2))return rej(new Error("Google लोड नहीं हुआ। इंटरनेट देखें और पेज रीफ़्रेश करें।"));
+ const c=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:"https://www.googleapis.com/auth/drive.file openid email profile",
+  login_hint:user?user.email:undefined,
+  callback:r=>{if(r.error)return rej(new Error(r.error));gTok=r.access_token;gExp=Date.now()+((+r.expires_in||3600)-60)*1000;$("reauth").style.display="none";res(gTok);},
+  error_callback:e=>rej(new Error(e&&e.type==="popup_closed"?"लॉगिन विंडो बंद हो गई":"लॉगिन नहीं हुआ (popup रुका हो तो अनुमति दें)"))});
+ c.requestAccessToken({prompt:prompt||""});
+});}
+const tokOk=()=>gTok&&Date.now()<gExp;
+async function gapi(url,opt){opt=opt||{};
+ const r=await fetch(url,Object.assign({},opt,{headers:{"Authorization":"Bearer "+gTok,"Content-Type":"application/json"}}));
+ if(r.status===401){gTok=null;$("reauth").style.display="block";throw new Error("Google जुड़ाव का समय खत्म");}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||("Google त्रुटि "+r.status));return j;}
+async function findSheet(){
+ if(sheetId){try{const f=await gapi("https://www.googleapis.com/drive/v3/files/"+sheetId+"?fields=id,trashed");if(!f.trashed)return sheetId;}catch(e){}}
+ const q=encodeURIComponent("name='"+SHEET_TITLE+"' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false");
+ const f=await gapi("https://www.googleapis.com/drive/v3/files?q="+q+"&orderBy=modifiedTime%20desc&fields=files(id)");
+ return (f.files&&f.files[0])?f.files[0].id:"";}
+async function createSheet(){
+ const c=await gapi("https://sheets.googleapis.com/v4/spreadsheets",{method:"POST",body:JSON.stringify({properties:{title:SHEET_TITLE,locale:"en_IN",timeZone:"Asia/Kolkata"},
+  sheets:TABS.map(t=>({properties:{title:t,hidden:t==="_DATA",gridProperties:{rowCount:500,columnCount:t==="Attendance"?60:30,frozenRowCount:t==="_DATA"?0:1}}}))})});
+ return c.spreadsheetId;}
+async function readRemote(){
+ const r=await gapi("https://sheets.googleapis.com/v4/spreadsheets/"+sheetId+"/values/_DATA!A:A");
+ const t=(r.values||[]).map(x=>x[0]).join("");return t?JSON.parse(t):null;}
+function q1(t){return "'"+t+"'";}
+async function push(silent){
+ if(busy)return;if(!sheetId){if(!silent)alert("पहले Google से लॉगिन करें");return;}
+ if(!tokOk()){$("reauth").style.display="block";setSt("Sheet से जुड़ाव बंद","#ffe082");if(!silent)alert("Google से फिर से जोड़ें");return;}
+ busy=true;
+ try{setSt("सेव हो रहा है…");
+  const data=gather(),str=JSON.stringify(data),t=tables();
+  const meta={saved:new Date().toISOString(),by:user?user.email:""};
+  const json=JSON.stringify({meta,data});const chunks=[];for(let i=0;i<json.length;i+=40000)chunks.push([json.slice(i,i+40000)]);
+  const tbl={Clients:t.clients,Employees:t.employees,Attendance:t.attendance,_DATA:chunks};
+  const base="https://sheets.googleapis.com/v4/spreadsheets/"+sheetId;
+  const m=await gapi(base+"?fields=sheets.properties(sheetId,title,gridProperties)");
+  const have={};(m.sheets||[]).forEach(x=>have[x.properties.title]=x.properties);
+  const reqs=[];
+  TABS.forEach(n=>{const rows=tbl[n].length+5,cols=Math.max(1,...tbl[n].map(r=>r.length))+2,p=have[n];
+   if(!p)reqs.push({addSheet:{properties:{title:n,hidden:n==="_DATA",gridProperties:{rowCount:Math.max(rows,500),columnCount:Math.max(cols,30)}}}});
+   else{if(p.gridProperties.rowCount<rows)reqs.push({appendDimension:{sheetId:p.sheetId,dimension:"ROWS",length:rows-p.gridProperties.rowCount+100}});
+    if(p.gridProperties.columnCount<cols)reqs.push({appendDimension:{sheetId:p.sheetId,dimension:"COLUMNS",length:cols-p.gridProperties.columnCount}});}});
+  if(reqs.length)await gapi(base+":batchUpdate",{method:"POST",body:JSON.stringify({requests:reqs})});
+  await gapi(base+"/values:batchClear",{method:"POST",body:JSON.stringify({ranges:TABS.map(q1)})});
+  await gapi(base+"/values:batchUpdate",{method:"POST",body:JSON.stringify({valueInputOption:"RAW",data:TABS.map(n=>({range:q1(n)+"!A1",values:tbl[n].map(r=>r.map(v=>v===undefined||v===null?"":v))}))})});
+  lastSent=str;localStorage.setItem("hk_last",str);
+  setSt("✓ Sheet पर सेव "+new Date().toLocaleTimeString("hi-IN",{hour:"2-digit",minute:"2-digit"}),"#b9f6ca");
+  if(!silent)alert("आपकी Google Sheet में सेव हो गया");
+ }catch(err){setSt("✗ सेव नहीं हुआ","#ffcdd2");if(!silent)alert("सेव नहीं हुआ: "+err.message);}
+ finally{busy=false;}
+}
+function applyData(d){
+ Object.keys(localStorage).filter(k=>k.startsWith("att_")&&!/^att_last/.test(k)).forEach(k=>localStorage.removeItem(k));
+ Object.entries(d||{}).forEach(([k,v])=>localStorage.setItem(k,v));
+ lastSent=JSON.stringify(gather());localStorage.setItem("hk_last",lastSent);
+}
+function clearLocal(){Object.keys(localStorage).filter(k=>k.startsWith("att_")||k.startsWith("hk_")).forEach(k=>localStorage.removeItem(k));}
+function showUser(){if(!user)return;$("uMail").textContent=user.name&&user.name!==user.email?user.name+" · "+user.email:user.email;if(user.pic){$("uPic").src=user.pic;$("uPic").style.display="";}}
+async function login(){
+ $("gErr").textContent="";
+ try{
+  await gAuth(user?"":"select_account");
+  const me=await gapi("https://www.googleapis.com/oauth2/v3/userinfo");
+  const owner=localStorage.getItem("hk_owner");
+  if(owner&&owner!==me.email){ // दूसरा व्यक्ति इसी डिवाइस पर
+   if(dirty()&&!confirm("इस डिवाइस पर "+owner+" के कुछ बदलाव Sheet पर नहीं गए हैं। फिर भी "+me.email+" से खोलें? (पुराने बदलाव हट जाएँगे)"))return;
+   clearLocal();sheetId="";lastSent="";
+  }
+  user={email:me.email,name:me.name||"",pic:me.picture||""};
+  localStorage.setItem("hk_user",JSON.stringify(user));
+  setSt("Sheet ढूँढ रहे हैं…");
+  sheetId=await findSheet();
+  if(sheetId){
+   const r=await readRemote();
+   if(r&&r.data){
+    const localHas=!!localStorage.getItem("att_emps");
+    if(localHas&&dirty()){
+     if(confirm("आपकी Sheet में सेव डेटा ("+new Date(r.meta.saved).toLocaleString("hi-IN")+") मिला, और इस डिवाइस पर भी बिना सेव बदलाव हैं।\n\nOK = Sheet वाला डेटा खोलें\nCancel = इस डिवाइस वाला डेटा Sheet पर भेजें"))applyData(r.data);
+    }else applyData(r.data);
+   }
+  }else{
+   sheetId=await createSheet();
+   if(!localStorage.getItem("att_emps"))localStorage.setItem("att_emps","[]");
+  }
+  localStorage.setItem("hk_sheet",sheetId);localStorage.setItem("hk_owner",user.email);
+  $("gate").style.display="none";showUser();reloadAll();
+  if(dirty())await push(true);else setSt("✓ Sheet से जुड़ा","#b9f6ca");
+ }catch(err){$("gErr").textContent=err.message;}
+}
+function autoSync(){if(!sheetId)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>{if(dirty())push(true);},4000);}
+function reloadAll(){
+ clients=JSON.parse(localStorage.getItem("att_clients")||"null")||[{id:"c1",name:"CLIENT 1",place:""}];
+ emps=(JSON.parse(localStorage.getItem("att_emps")||"null")||[]).map(e=>Object.assign(blank(),e));
+ colCfg=Object.assign(colCfg,JSON.parse(localStorage.getItem("att_cols")||"{}"));
+ defs=Object.assign(defs,JSON.parse(localStorage.getItem("att_defs")||"{}"));
+ fillClients();load();
+}
+$("gBtn").onclick=login;
+$("reauthBtn").onclick=async()=>{try{await gAuth("");if(dirty())push(true);}catch(e){alert(e.message);}};
+$("syncNow").onclick=async()=>{readEmp();save();if(!tokOk()){try{await gAuth("");}catch(e){return alert(e.message);}}push(false);};
+$("openSheet").onclick=()=>{if(sheetId)window.open("https://docs.google.com/spreadsheets/d/"+sheetId,"_blank");};
+$("logoutBtn").onclick=async()=>{
+ if(dirty()){if(tokOk())await push(true);if(dirty()&&!confirm("कुछ बदलाव Sheet पर नहीं गए। फिर भी लॉगआउट करें? (बदलाव इसी डिवाइस पर रहेंगे)"))return;}
+ if(gTok&&window.google&&google.accounts.oauth2)google.accounts.oauth2.revoke(gTok,()=>{});
+ if(confirm("इस डिवाइस से डेटा भी हटा दें? (आपकी Google Sheet में डेटा सुरक्षित रहेगा)\nसाझा कंप्यूटर हो तो OK दबाएँ।"))clearLocal();
+ location.reload();};
+$("offBtn").onclick=()=>{$("gate").style.display="none";showUser();setSt("बिना इंटरनेट, सिर्फ इस डिवाइस पर","#ffe082");$("reauth").style.display="block";};
+if(user&&localStorage.getItem("hk_owner")){$("offBtn").style.display="";$("gBtn").lastChild.textContent=" "+user.email+" से जारी रखें";}
+window.addEventListener("beforeunload",e=>{if(sheetId&&dirty()){e.preventDefault();e.returnValue="";}});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+fillClients();
+
+load();
+</script>
+</body>
+</html>
