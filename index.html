@@ -6,8 +6,8 @@
 <title>हाज़िरी ऐप – Attendance & Salary</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1f3a5f">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="https://sonalimanpower.github.io/hajiri-app/icon-192.png">
+<link rel="apple-touch-icon" href="https://sonalimanpower.github.io/hajiri-app/icon-192.png">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 *{box-sizing:border-box}
@@ -83,7 +83,7 @@ dialog label{display:block;margin:4px 0}
 </head>
 <body>
 <div id="gate"><div class="box">
- <img src="icon-192.png" width="72" height="72" alt="">
+ <img src="https://sonalimanpower.github.io/hajiri-app/icon-192.png" width="72" height="72" alt="">
  <h2>हाज़िरी ऐप</h2>
  <p>कर्मचारियों की हाज़िरी, सैलरी, PF/ESI और कई क्लाइंट/साइट एक जगह।<br>Google (Gmail) से लॉगिन करते ही आपकी ID बन जाएगी और सारा डेटा <b>आपकी अपनी Google Drive की Sheet</b> में अपने आप सेव होगा।</p>
  <button id="gBtn"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">Google से लॉगिन करें</button>
@@ -485,7 +485,11 @@ function gAuth(prompt){return new Promise((res,rej)=>{
   error_callback:e=>rej(new Error(e&&e.type==="popup_closed"?"लॉगिन विंडो बंद हो गई":"लॉगिन नहीं हुआ (popup रुका हो तो अनुमति दें)"))});
  c.requestAccessToken({prompt:prompt||""});
 });}
-const tokOk=()=>gTok&&Date.now()<gExp;
+const GAS=!!(window.google&&google.script&&google.script.run);
+const APP_URL=""; // Apps Script वाला लिंक (GitHub पेज खोलने पर वहीं भेजेगा)
+if(!GAS&&APP_URL&&location.hostname.endsWith("github.io"))location.replace(APP_URL);
+function run(fn,...a){return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(new Error((e&&e.message)||String(e))))[fn](...a));}
+const tokOk=()=>GAS||(gTok&&Date.now()<gExp);
 async function gapi(url,opt){opt=opt||{};
  const r=await fetch(url,Object.assign({},opt,{headers:{"Authorization":"Bearer "+gTok,"Content-Type":"application/json"}}));
  if(r.status===401){gTok=null;$("reauth").style.display="block";throw new Error("Google जुड़ाव का समय खत्म");}
@@ -512,6 +516,7 @@ async function push(silent){
   const meta={saved:new Date().toISOString(),by:user?user.email:""};
   const json=JSON.stringify({meta,data});const chunks=[];for(let i=0;i<json.length;i+=40000)chunks.push([json.slice(i,i+40000)]);
   const tbl={Clients:t.clients,Employees:t.employees,Attendance:t.attendance,_DATA:chunks};
+  if(GAS){await run("save",JSON.stringify({chunks,tables:tbl}));}else{
   const base="https://sheets.googleapis.com/v4/spreadsheets/"+sheetId;
   const m=await gapi(base+"?fields=sheets.properties(sheetId,title,gridProperties)");
   const have={};(m.sheets||[]).forEach(x=>have[x.properties.title]=x.properties);
@@ -522,7 +527,7 @@ async function push(silent){
     if(p.gridProperties.columnCount<cols)reqs.push({appendDimension:{sheetId:p.sheetId,dimension:"COLUMNS",length:cols-p.gridProperties.columnCount}});}});
   if(reqs.length)await gapi(base+":batchUpdate",{method:"POST",body:JSON.stringify({requests:reqs})});
   await gapi(base+"/values:batchClear",{method:"POST",body:JSON.stringify({ranges:TABS.map(q1)})});
-  await gapi(base+"/values:batchUpdate",{method:"POST",body:JSON.stringify({valueInputOption:"RAW",data:TABS.map(n=>({range:q1(n)+"!A1",values:tbl[n].map(r=>r.map(v=>v===undefined||v===null?"":v))}))})});
+  await gapi(base+"/values:batchUpdate",{method:"POST",body:JSON.stringify({valueInputOption:"RAW",data:TABS.map(n=>({range:q1(n)+"!A1",values:tbl[n].map(r=>r.map(v=>v===undefined||v===null?"":v))}))})});}
   lastSent=str;localStorage.setItem("hk_last",str);
   setSt("✓ Sheet पर सेव "+new Date().toLocaleTimeString("hi-IN",{hour:"2-digit",minute:"2-digit"}),"#b9f6ca");
   if(!silent)alert("आपकी Google Sheet में सेव हो गया");
@@ -539,8 +544,9 @@ function showUser(){if(!user)return;$("uMail").textContent=user.name&&user.name!
 async function login(){
  $("gErr").textContent="";
  try{
-  await gAuth(user?"":"select_account");
-  const me=await gapi("https://www.googleapis.com/oauth2/v3/userinfo");
+  let me,gasR=null;
+  if(GAS){setSt("Google खाता जुड़ रहा है…");const w=await run("whoami");me={email:w.email||"google-user",name:"",picture:""};gasR=w;}
+  else{await gAuth(user?"":"select_account");me=await gapi("https://www.googleapis.com/oauth2/v3/userinfo");}
   const owner=localStorage.getItem("hk_owner");
   if(owner&&owner!==me.email){ // दूसरा व्यक्ति इसी डिवाइस पर
    if(dirty()&&!confirm("इस डिवाइस पर "+owner+" के कुछ बदलाव Sheet पर नहीं गए हैं। फिर भी "+me.email+" से खोलें? (पुराने बदलाव हट जाएँगे)"))return;
@@ -549,9 +555,9 @@ async function login(){
   user={email:me.email,name:me.name||"",pic:me.picture||""};
   localStorage.setItem("hk_user",JSON.stringify(user));
   setSt("Sheet ढूँढ रहे हैं…");
-  sheetId=await findSheet();
+  sheetId=GAS?gasR.sheetId:await findSheet();
   if(sheetId){
-   const r=await readRemote();
+   const r=GAS?(gasR.remote?JSON.parse(gasR.remote):null):await readRemote();
    if(r&&r.data){
     const localHas=!!localStorage.getItem("att_emps");
     if(localHas&&dirty()){
@@ -559,13 +565,13 @@ async function login(){
     }else applyData(r.data);
    }
   }else{
-   sheetId=await createSheet();
+   sheetId=GAS?(await run("whoami",true)).sheetId:await createSheet();
    if(!localStorage.getItem("att_emps"))localStorage.setItem("att_emps","[]");
   }
   localStorage.setItem("hk_sheet",sheetId);localStorage.setItem("hk_owner",user.email);
   $("gate").style.display="none";showUser();reloadAll();
   if(dirty())await push(true);else setSt("✓ Sheet से जुड़ा","#b9f6ca");
- }catch(err){$("gErr").textContent=err.message;}
+ }catch(err){$("gErr").textContent=err.message;if(GAS){$("gBtn").style.display="";$("gBtn").lastChild.textContent=" फिर से कोशिश करें";}}
 }
 function autoSync(){if(!sheetId)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>{if(dirty())push(true);},4000);}
 function reloadAll(){
@@ -587,7 +593,8 @@ $("logoutBtn").onclick=async()=>{
 $("offBtn").onclick=()=>{$("gate").style.display="none";showUser();setSt("बिना इंटरनेट, सिर्फ इस डिवाइस पर","#ffe082");$("reauth").style.display="block";};
 if(user&&localStorage.getItem("hk_owner")){$("offBtn").style.display="";$("gBtn").lastChild.textContent=" "+user.email+" से जारी रखें";}
 window.addEventListener("beforeunload",e=>{if(sheetId&&dirty()){e.preventDefault();e.returnValue="";}});
-if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(GAS){$("gBtn").style.display="none";$("gErr").style.color="#1f3a5f";$("gErr").textContent="आपका Google खाता खोल रहे हैं…";$("logoutBtn").style.display="none";setTimeout(login,50);}
+if(!GAS&&"serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 fillClients();
 
 load();
