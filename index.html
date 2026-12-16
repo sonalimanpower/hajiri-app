@@ -35,7 +35,13 @@ th,td{border:1px solid #999;padding:3px 4px;text-align:center;white-space:nowrap
 th{background:#dfe6ee}
 td.name{text-align:left;font-weight:bold;min-width:150px}
 td.d{width:22px;cursor:pointer;font-weight:bold;user-select:none}
-td.d.A{background:#e06666}
+td.d span{display:inline-block;width:17px;height:17px;line-height:17px;border-radius:50%}
+#tbl.as1 td.d.A span{color:#d00000;border:1.6px solid #d00000;line-height:14px}
+#tbl.as2 td.d.A span{color:#d00000;font-size:13px}
+#tbl.as3 td.d.A span{background:#d00000;color:#fff}
+#tbl.as4 td.d.A{background:#fff3b0}#tbl.as4 td.d.A span{color:#d00000}
+#tbl.as5 td.d.A{background:#e06666}
+tr.left td{color:#999}
 td.d.off{background:#ccc;cursor:default}
 td.num{text-align:right}
 td.quick input{width:140px;padding:4px;border:2px solid #f0b400;border-radius:3px;font-size:13px}
@@ -117,6 +123,8 @@ dialog label{display:block;margin:4px 0}
  <button class="alt" id="bulkBtn">सब पर / Profile पर लागू</button>
  <button class="alt" id="colBtn">कॉलम चुनें (स्क्रीन / प्रिंट)</button>
  <button class="alt" id="allPaid">सबको Paid</button>
+ <label style="font-size:12px">छुट्टी का स्टाइल <select id="aStyle" style="padding:5px">
+  <option value="1">Ⓐ लाल A + गोला</option><option value="2">A सिर्फ़ लाल अक्षर</option><option value="3">⬤ लाल भरा गोला</option><option value="4">पीला खाना + लाल A</option><option value="5">पूरा खाना लाल (पुराना)</option></select></label>
  <button id="printBtn">प्रिंट / PDF</button>
  <button class="alt" id="csvBtn">Excel (CSV)</button>
  <button class="alt" id="backupBtn">बैकअप</button>
@@ -137,6 +145,7 @@ dialog label{display:block;margin:4px 0}
 <div class="pane" id="pEmp">
 <div class="bar">
  <button id="addEmp">+ नया कर्मचारी</button>
+ <label style="font-size:12px"><input type="checkbox" id="showLeft"> छोड़ चुके भी दिखाएँ</label>
  <button id="empSave">सेव करें</button>
  <button class="alt" id="formBtn">🖨 खाली फ़ॉर्म प्रिंट (पेन से भरने के लिए)</button>
  <span class="note">रेट का %: PF कर्मचारी <input id="dPfE" type="number" step="0.01" style="width:55px"> PF नियोक्ता <input id="dPfR" type="number" step="0.01" style="width:55px"> ESI कर्मचारी <input id="dEsiE" type="number" step="0.01" style="width:55px"> ESI नियोक्ता <input id="dEsiR" type="number" step="0.01" style="width:55px">
@@ -189,12 +198,12 @@ const FIELDS=[ // कर्मचारी विवरण
  ["name","नाम",170],["clientId","क्लाइंट / साइट",140],["profile","Profile",70],["father","पिता/पति का नाम",140],["aadhaar","आधार नं.",120],["mobile","मोबाइल",100],["esiNo","ESI नं.",110],["pfNo","PF / UAN नं.",120],
  ["bank","बैंक",110],["acc","खाता नं.",130],["ifsc","IFSC",100],["rate","रोज़ की मज़दूरी ₹",80],
  ["pfE","PF कर्मचारी ₹/दिन",70],["pfR","PF नियोक्ता ₹/दिन",70],["esiE","ESI कर्मचारी ₹/दिन",70],["esiR","ESI नियोक्ता ₹/दिन",70],
- ["ded","रोज़ कटौती ₹",70],["dob","जन्म तिथि",120],["join","जुड़ने की तारीख",120],["isNew","नया/पुराना",90]
+ ["ded","रोज़ कटौती ₹",70],["dob","जन्म तिथि",120],["join","जुड़ने की तारीख",120],["leave","छोड़ने की तारीख",120],["isNew","नया/पुराना",90]
 ];
 const BASE=[];
 let defs=Object.assign({pfE:12,pfR:13,esiE:0.75,esiR:3.25},JSON.parse(localStorage.getItem("att_defs")||"{}"));
 const pd=(rate,pct)=>Math.round((+rate||0)*(+pct||0))/100;
-const blank=()=>({clientId:"",father:"",aadhaar:"",mobile:"",esiNo:"",pfNo:"",bank:"",acc:"",ifsc:"",pfE:"",pfR:"",esiE:"",esiR:"",ded:0,dob:"",join:"",isNew:"auto"});
+const blank=()=>({clientId:"",father:"",aadhaar:"",mobile:"",esiNo:"",pfNo:"",bank:"",acc:"",ifsc:"",pfE:"",pfR:"",esiE:"",esiR:"",ded:0,dob:"",join:"",leave:"",hist:null,isNew:"auto"});
 function fillPD(e,force){[["pfE","pfE"],["pfR","pfR"],["esiE","esiE"],["esiR","esiR"]].forEach(([f,d])=>{if(force||e[f]===""||e[f]===undefined||e[f]===null)e[f]=pd(e.rate,defs[d]);});return e;}
 let clients=JSON.parse(localStorage.getItem("att_clients")||"null")||[{id:"c1",name:"CLIENT 1",place:""}];
 let emps=JSON.parse(localStorage.getItem("att_emps")||"null")||BASE.map((e,i)=>({id:"e"+i+"_"+Date.now(),name:e[0],profile:e[1],rate:e[2]}));
@@ -217,7 +226,16 @@ let att={},paid={},invs={};
 const cSel=$("client");
 const cur=()=>cSel.value||"*";
 const cName=id=>{const c=clients.find(x=>x.id===id);return c?c.name+(c.place?" ("+c.place+")":""):"";};
-const vis=()=>emps.filter(e=>cur()==="*"||e.clientId===cur());
+// महीने के हिसाब से: कौन किस क्लाइंट में, कौन जुड़ा/छोड़ चुका
+const ymOf=(y,m0)=>y+"-"+String(+m0+1).padStart(2,"0");
+const curYM=()=>ymOf(yIn.value,mSel.value);
+function clientAt(e,ym){ym=ym||curYM();const h=e.hist;if(!h)return e.clientId;let best=null;Object.keys(h).forEach(k=>{if(k<=ym&&(!best||k>best))best=k;});return best?h[best]:e.clientId;}
+function activeIn(e,ym){ym=ym||curYM();if(e.join&&e.join.slice(0,7)>ym)return false;if(e.leave&&e.leave.slice(0,7)<ym)return false;return true;}
+function setClient(e,newId){const ym=curYM(),old=clientAt(e,ym);if(old===newId)return;e.hist=e.hist||{};
+ if(!Object.keys(e.hist).some(k=>k<ym))e.hist["0000-00"]=old;e.hist[ym]=newId;
+ Object.keys(e.hist).forEach(k=>{if(k>ym)delete e.hist[k];});e.clientId=newId;}
+const vis=()=>emps.filter(e=>activeIn(e)&&(cur()==="*"||clientAt(e)===cur()));
+const visEmp=()=>emps.filter(e=>(($("showLeft")&&$("showLeft").checked)||activeIn(e))&&(cur()==="*"||clientAt(e)===cur()));
 function fillClients(){const v=localStorage.getItem("att_lastC")||cSel.value||clients[0].id;
  cSel.innerHTML=`<option value="*">सभी क्लाइंट</option>`+clients.map(c=>`<option value="${c.id}">${esc(cName(c.id))}</option>`).join("");
  cSel.value=[...cSel.options].some(o=>o.value===v)?v:clients[0].id;}
@@ -226,6 +244,9 @@ MONTHS.forEach((m,i)=>mSel.add(new Option(m,i)));
 const now=new Date();
 mSel.value=localStorage.getItem("att_lastM")??now.getMonth();
 yIn.value=localStorage.getItem("att_lastY")??now.getFullYear();
+const aStyle=()=>$("aStyle").value;
+$("aStyle").value=localStorage.getItem("hk_astyle")||"1";
+$("aStyle").onchange=()=>{localStorage.setItem("hk_astyle",aStyle());render();};
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 const key=()=>"att_"+yIn.value+"_"+(+mSel.value+1);
 const days=()=>new Date(+yIn.value,+mSel.value+1,0).getDate();
@@ -287,11 +308,11 @@ function render(){
  vis().forEach((e,i)=>{
   const c=calc(e);["gross","pfE","pfR","esiE","esiR","dedAmt","net","ctc"].forEach(k=>tot[k]+=c[k]);tot.days+=c.p;
   const nw=isNew(e);
-  h+=`<tr data-id="${e.id}" data-name="${esc(e.name.toLowerCase())}" class="${nw?"new":""}"><td>${i+1}</td><td class="name">${esc(e.name)}${nw?'<span class="badge">नया</span>':""}</td><td>${esc(e.profile)}</td>${all?`<td>${esc(cName(e.clientId))}</td>`:""}`;
+  h+=`<tr data-id="${e.id}" data-name="${esc(e.name.toLowerCase())}" class="${nw?"new":""}"><td>${i+1}</td><td class="name">${esc(e.name)}${nw?'<span class="badge">नया</span>':""}</td><td>${esc(e.profile)}</td>${all?`<td>${esc(cName(clientAt(e)))}</td>`:""}`;
   pre.forEach(k=>h+=`<td class="${cls(k[0])}">${esc(e[k[0]])}</td>`);
   h+=`<td class="quick noprint"><input value="${toText(c.s,ch)}" placeholder="जैसे 5-14, 21"></td>`;
   h+=`<td class="noprint"><button class="small" data-all="P">सब P</button> <button class="small red" data-all="A">सब A</button></td>`;
-  for(let d=1;d<=31;d++)h+=d>n?`<td class="d off"></td>`:`<td class="d ${c.s[d-1]}" data-d="${d}">${c.s[d-1]}</td>`;
+  for(let d=1;d<=31;d++)h+=d>n?`<td class="d off"></td>`:`<td class="d ${c.s[d-1]}" data-d="${d}"><span>${c.s[d-1]}</span></td>`;
   post.forEach(k=>{const kk=k[0];let v;
    if(kk==="days")v=`<b>${c.p}</b>`;else if(kk==="rate")v=e.rate;else if(kk==="status")v=`<button class="st ${c.status}" data-st>${c.status}</button>`;else v=c[kk];
    h+=`<td class="${cls(kk)} ${["gross","pfE","pfR","esiE","esiR","dedAmt","net","ctc"].includes(kk)?"num":""}">${v}</td>`;});
@@ -302,7 +323,7 @@ function render(){
  h+=`<td class="noprint"></td><td class="noprint"></td><td colspan="31"></td>`;
  post.forEach(c=>{const k=c[0];h+=`<td class="${cls(k)} num">${tot[k]??""}</td>`;});
  h+="</tr></tfoot>";
- $("tbl").innerHTML=h;
+ $("tbl").innerHTML=h;$("tbl").className="as"+aStyle();
  // स्क्रीन पर छिपाने वाले कॉलम
  document.querySelectorAll("#tbl .noprint-screen").forEach(el=>el.style.display="none");
  filter();save();
@@ -369,30 +390,38 @@ $("bulkApply").onclick=()=>{
 function renderEmp(){
  ["pfE","pfR","esiE","esiR"].forEach(k=>$("d"+k[0].toUpperCase()+k.slice(1,-1)+k.slice(-1)).value=defs[k]);
  let h="<thead><tr><th>क्रम</th>"+FIELDS.map(f=>`<th>${f[1]}</th>`).join("")+"<th></th></tr></thead><tbody>";
- vis().forEach(e=>{const i=emps.indexOf(e);
-  h+=`<tr data-i="${i}" class="${isNew(e)?"new":""}"><td><button class="small alt" data-mv="-1">↑</button><button class="small alt" data-mv="1">↓</button> ${i+1}</td>`;
+ visEmp().forEach(e=>{const i=emps.indexOf(e);
+  h+=`<tr data-i="${i}" class="${isNew(e)?"new":""} ${activeIn(e)?"":"left"}"><td><button class="small alt" data-mv="-1">↑</button><button class="small alt" data-mv="1">↓</button> ${i+1}</td>`;
   FIELDS.forEach(([k,,w])=>{
    if(k==="isNew")h+=`<td><select data-f="isNew" style="width:${w}px"><option value="auto" ${e.isNew==="auto"?"selected":""}>अपने आप</option><option value="new" ${e.isNew==="new"?"selected":""}>नया</option><option value="old" ${e.isNew==="old"?"selected":""}>पुराना</option></select></td>`;
-   else if(k==="clientId")h+=`<td><select data-f="clientId" style="width:${w}px">${clients.map(c=>`<option value="${c.id}" ${c.id===e.clientId?"selected":""}>${esc(cName(c.id))}</option>`).join("")}</select></td>`;
-   else if(k==="join"||k==="dob")h+=`<td><input type="date" data-f="${k}" value="${esc(e[k])}" style="width:${w}px"></td>`;
+   else if(k==="clientId")h+=`<td><select data-f="clientId" style="width:${w}px">${clients.map(c=>`<option value="${c.id}" ${c.id===clientAt(e)?"selected":""}>${esc(cName(c.id))}</option>`).join("")}</select></td>`;
+   else if(k==="join"||k==="dob"||k==="leave")h+=`<td><input type="date" data-f="${k}" value="${esc(e[k])}" style="width:${w}px"></td>`;
    else{const num=["rate","pfE","pfR","esiE","esiR","ded"].includes(k);h+=`<td><input data-f="${k}" ${num?'type="number" step="0.01"':""} value="${esc(e[k])}" style="width:${w}px"></td>`;}
   });
-  h+=`<td><button class="small red" data-del>✕</button></td></tr>`;
+  h+=`<td style="white-space:nowrap">${e.leave?`<button class="small" data-back title="वापस काम पर">↩ वापस</button>`:`<button class="small alt" data-leave title="इस महीने छोड़ दिया">छोड़ दिया</button> <button class="small" data-rep title="इसकी जगह नया">बदली</button>`} <button class="small red" data-del title="पूरी तरह हटाएँ">✕</button></td></tr>`;
  });
  $("emp").innerHTML=h+"</tbody>";
 }
 function readEmp(){
  document.querySelectorAll("#emp tbody tr").forEach(tr=>{const e=emps[tr.dataset.i];if(!e)return;
   tr.querySelectorAll("[data-f]").forEach(inp=>{const f=inp.dataset.f;let v=inp.value.trim();
-   if(["rate","pfE","pfR","esiE","esiR","ded"].includes(f))v=v===""?"":+v||0;else if(["name","profile","ifsc","bank"].includes(f))v=v.toUpperCase();e[f]=v;});});
+   if(["rate","pfE","pfR","esiE","esiR","ded"].includes(f))v=v===""?"":+v||0;else if(["name","profile","ifsc","bank"].includes(f))v=v.toUpperCase();if(f==="clientId"){setClient(e,v);return;}e[f]=v;});});
 }
 $("emp").addEventListener("click",ev=>{
  const tr=ev.target.closest("tr");if(!tr||tr.dataset.i===undefined)return;const i=+tr.dataset.i;readEmp();
  if(ev.target.dataset.mv){const j=i+ +ev.target.dataset.mv;if(j>=0&&j<emps.length)[emps[i],emps[j]]=[emps[j],emps[i]];renderEmp();}
- if(ev.target.hasAttribute("data-del")&&confirm((emps[i].name||"यह कर्मचारी")+" को हटाएँ?")){emps.splice(i,1);renderEmp();}
+ const e=emps[i],today=new Date().toISOString().slice(0,10);
+ if(ev.target.hasAttribute("data-leave")){const d=prompt((e.name||"कर्मचारी")+" ने किस तारीख़ को छोड़ा? (YYYY-MM-DD)\nपुराने महीनों का रिकॉर्ड वैसा ही रहेगा, अगले महीने से लिस्ट में नहीं आएगा।",today);if(!d)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return alert("तारीख़ ऐसे लिखें: 2026-12-20");e.leave=d;renderEmp();save();}
+ if(ev.target.hasAttribute("data-back")){e.leave="";renderEmp();save();}
+ if(ev.target.hasAttribute("data-rep")){const nm=prompt("नए कर्मचारी का नाम ("+(e.name||"")+" की जगह):");if(!nm)return;const d=prompt("नया कब से? (YYYY-MM-DD)",today);if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d))return alert("तारीख़ ऐसे लिखें: 2026-12-20");
+  const prev=new Date(d);prev.setDate(prev.getDate()-1);e.leave=prev.toISOString().slice(0,10);
+  const n=Object.assign(blank(),{id:"e"+Date.now(),clientId:clientAt(e),name:nm.trim().toUpperCase(),profile:e.profile,rate:e.rate,pfE:e.pfE,pfR:e.pfR,esiE:e.esiE,esiR:e.esiR,ded:e.ded,join:d});
+  emps.splice(i+1,0,n);renderEmp();save();alert(e.name+" की जगह "+n.name+" जुड़ गया। बाकी विवरण (आधार, बैंक आदि) भर दें।");}
+ if(ev.target.hasAttribute("data-del")&&confirm((e.name||"यह कर्मचारी")+" को पूरी तरह हटाएँ? इससे पुराने महीनों से भी हट जाएगा।\nकाम छोड़ा है तो 'छोड़ दिया' दबाएँ।")){emps.splice(i,1);renderEmp();save();}
 });
 $("emp").addEventListener("change",()=>{readEmp();save();});
-$("addEmp").onclick=()=>{readEmp();const t=new Date();emps.push(Object.assign(blank(),{id:"e"+Date.now(),clientId:cur()==="*"?clients[0].id:cur(),name:"",profile:"",rate:565,join:t.toISOString().slice(0,10)}));fillPD(emps[emps.length-1],false);renderEmp();};
+$("showLeft").onchange=()=>{readEmp();renderEmp();};
+$("addEmp").onclick=()=>{readEmp();const t=new Date();emps.push(Object.assign(blank(),{id:"e"+Date.now(),clientId:cur()==="*"?clients[0].id:cur(),name:"",profile:"",rate:565,join:new Date(+yIn.value,+mSel.value,Math.min(t.getDate(),days())).toISOString().slice(0,10)}));fillPD(emps[emps.length-1],false);renderEmp();};
 $("empSave").onclick=()=>{readEmp();emps=emps.filter(e=>e.name);save();renderEmp();alert("सेव हो गया");};
 ["PfE","PfR","EsiE","EsiR"].forEach(id=>$("d"+id).onchange=()=>{defs={pfE:+$("dPfE").value||0,pfR:+$("dPfR").value||0,esiE:+$("dEsiE").value||0,esiR:+$("dEsiR").value||0};save();});
 $("applyDef").onclick=()=>{readEmp();emps.forEach(e=>fillPD(e,false));renderEmp();save();};
@@ -405,7 +434,7 @@ $("csvBtn").onclick=()=>{
  const all=cur()==="*";const head=["S.No","Employee Name","Profile",...(all?["Client"]:[]),...pre.map(c=>c[1])];for(let d=1;d<=n;d++)head.push(d);head.push(...post.map(c=>c[1]));
  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
  const lines=[q(`Client: ${all?"All":cName(cur())}, Month: ${MONTHS[mSel.value]} ${yIn.value}${all?"":", Invoice No. "+$("inv").value}`),head.map(q).join(",")];
- vis().forEach((e,i)=>{const c=calc(e);const r=[i+1,e.name,e.profile,...(all?[cName(e.clientId)]:[]),...pre.map(k=>e[k[0]]),...c.s.split("")];
+ vis().forEach((e,i)=>{const c=calc(e);const r=[i+1,e.name,e.profile,...(all?[cName(clientAt(e))]:[]),...pre.map(k=>e[k[0]]),...c.s.split("")];
   post.forEach(k=>{const kk=k[0];r.push(kk==="days"?c.p:kk==="rate"?e.rate:c[kk]);});lines.push(r.map(q).join(","));});
  dl("\ufeff"+lines.join("\n"),`Attendance_${all?"All":cName(cur()).replace(/\W+/g,"_")}_${MONTHS[mSel.value]}_${yIn.value}.csv`,"text/csv");
 };
@@ -473,9 +502,24 @@ function tables(){
   const iv=typeof d.inv==="string"?{[clients[0].id]:d.inv}:(d.inv||{});
   emps.forEach(e=>{const raw=(d.att||{})[e.id];if(raw===undefined)return;let s=raw;if(s.length<n)s+="P".repeat(n-s.length);s=s.slice(0,n);
    const c=calc(e,s,!!(d.paid||{})[e.id]);const dd=s.split("");while(dd.length<31)dd.push("");
-   A.push([y,MONTHS[m-1],cName(e.clientId),iv[e.clientId]||"",e.id,e.name,e.profile].concat(dd,[c.p,e.rate,c.gross,c.pfE,c.esiE,c.dedAmt,c.net,c.pfR,c.esiR,c.ctc,c.status]));});
+   const ci=clientAt(e,y+"-"+String(m).padStart(2,"0"));A.push([y,MONTHS[m-1],cName(ci),iv[ci]||"",e.id,e.name,e.profile].concat(dd,[c.p,e.rate,c.gross,c.pfE,c.esiE,c.dedAmt,c.net,c.pfR,c.esiR,c.ctc,c.status]));});
  });
- return {clients:C,employees:E,attendance:A};
+ const monthly=[];
+ Object.keys(localStorage).filter(k=>/^att_\d{4}_\d{1,2}$/.test(k)).sort().forEach(k=>{
+  const [,y,m]=k.split("_");const ym=y+"-"+String(m).padStart(2,"0");const d=JSON.parse(localStorage.getItem(k)||"{}");const n=new Date(+y,+m,0).getDate();
+  const iv=typeof d.inv==="string"?{[clients[0].id]:d.inv}:(d.inv||{});
+  clients.forEach(cl=>{const rows=[];let tp=0,tg=0,tn=0;
+   emps.filter(e=>clientAt(e,ym)===cl.id&&activeIn(e,ym)).forEach(e=>{const raw=(d.att||{})[e.id];if(raw===undefined)return;let s=raw;if(s.length<n)s+="P".repeat(n-s.length);s=s.slice(0,n);
+    const c=calc(e,s,!!(d.paid||{})[e.id]);const dd=s.split("");while(dd.length<31)dd.push("");tp+=c.p;tg+=c.gross;tn+=c.net;
+    rows.push([rows.length+1,e.name,e.profile].concat(dd,[c.p,e.rate,c.gross,c.pfE,c.esiE,c.net,c.status]));});
+   if(!rows.length)return;
+   rows.push(["","कुल",""].concat(Array(31).fill(""),[tp,"",tg,"","",tn,""]));
+   const t=(MONTHS[m-1]+"-"+y+" | "+cName(cl.id)).replace(/[\[\]\*\?\/\\:']/g," ").slice(0,95);
+   monthly.push({tab:t,days:n,rows:[["Sonali Manpower Enterprises — Attendance Sheet"],["Client / Site: "+cName(cl.id)+"    Month: "+MONTHS[m-1]+" "+y+"    Invoice No.: "+(iv[cl.id]||"")],
+    ["S.No","Employee Name","Profile"].concat(Array.from({length:31},(_,i)=>String(i+1)),["Days","Rate","Total Salary","PF","ESI","Net Pay","Status"])].concat(rows)});
+  });
+ });
+ return {clients:C,employees:E,attendance:A,monthly};
 }
 function gAuth(prompt){return new Promise((res,rej)=>{
  if(!(window.google&&google.accounts&&google.accounts.oauth2))return rej(new Error("Google लोड नहीं हुआ। इंटरनेट देखें और पेज रीफ़्रेश करें।"));
@@ -516,18 +560,27 @@ async function push(silent){
   const meta={saved:new Date().toISOString(),by:user?user.email:""};
   const json=JSON.stringify({meta,data});const chunks=[];for(let i=0;i<json.length;i+=40000)chunks.push([json.slice(i,i+40000)]);
   const tbl={Clients:t.clients,Employees:t.employees,Attendance:t.attendance,_DATA:chunks};
+  const MT=[];(t.monthly||[]).forEach(x=>{tbl[x.tab]=x.rows;MT.push(x.tab);});const ALL=TABS.concat(MT);
+  let added=[];const base="https://sheets.googleapis.com/v4/spreadsheets/"+sheetId;
   if(GAS){await run("save",JSON.stringify({chunks,tables:tbl}));}else{
-  const base="https://sheets.googleapis.com/v4/spreadsheets/"+sheetId;
   const m=await gapi(base+"?fields=sheets.properties(sheetId,title,gridProperties)");
   const have={};(m.sheets||[]).forEach(x=>have[x.properties.title]=x.properties);
   const reqs=[];
-  TABS.forEach(n=>{const rows=tbl[n].length+5,cols=Math.max(1,...tbl[n].map(r=>r.length))+2,p=have[n];
+  ALL.forEach(n=>{const rows=tbl[n].length+5,cols=Math.max(1,...tbl[n].map(r=>r.length))+2,p=have[n];
    if(!p)reqs.push({addSheet:{properties:{title:n,hidden:n==="_DATA",gridProperties:{rowCount:Math.max(rows,500),columnCount:Math.max(cols,30)}}}});
    else{if(p.gridProperties.rowCount<rows)reqs.push({appendDimension:{sheetId:p.sheetId,dimension:"ROWS",length:rows-p.gridProperties.rowCount+100}});
     if(p.gridProperties.columnCount<cols)reqs.push({appendDimension:{sheetId:p.sheetId,dimension:"COLUMNS",length:cols-p.gridProperties.columnCount}});}});
-  if(reqs.length)await gapi(base+":batchUpdate",{method:"POST",body:JSON.stringify({requests:reqs})});
-  await gapi(base+"/values:batchClear",{method:"POST",body:JSON.stringify({ranges:TABS.map(q1)})});
-  await gapi(base+"/values:batchUpdate",{method:"POST",body:JSON.stringify({valueInputOption:"RAW",data:TABS.map(n=>({range:q1(n)+"!A1",values:tbl[n].map(r=>r.map(v=>v===undefined||v===null?"":v))}))})});}
+  if(reqs.length){const br=await gapi(base+":batchUpdate",{method:"POST",body:JSON.stringify({requests:reqs})});
+   added=(br.replies||[]).filter(r=>r.addSheet).map(r=>r.addSheet.properties).filter(p=>MT.includes(p.title));}
+  await gapi(base+"/values:batchClear",{method:"POST",body:JSON.stringify({ranges:ALL.map(q1)})});
+  await gapi(base+"/values:batchUpdate",{method:"POST",body:JSON.stringify({valueInputOption:"RAW",data:ALL.map(n=>({range:q1(n)+"!A1",values:tbl[n].map(r=>r.map(v=>v===undefined||v===null?"":v))}))})});}
+  if(!GAS&&added.length){const fr=[];added.forEach(p=>{const id=p.sheetId;
+   fr.push({addConditionalFormatRule:{index:0,rule:{ranges:[{sheetId:id,startRowIndex:3,startColumnIndex:3,endColumnIndex:34}],booleanRule:{condition:{type:"TEXT_EQ",values:[{userEnteredValue:"A"}]},format:{textFormat:{foregroundColor:{red:0.82},bold:true},backgroundColor:{red:1,green:0.93,blue:0.93}}}}}});
+   fr.push({repeatCell:{range:{sheetId:id,startRowIndex:0,endRowIndex:3},cell:{userEnteredFormat:{textFormat:{bold:true}}},fields:"userEnteredFormat.textFormat.bold"}});
+   fr.push({updateDimensionProperties:{range:{sheetId:id,dimension:"COLUMNS",startIndex:3,endIndex:34},properties:{pixelSize:24},fields:"pixelSize"}});
+   fr.push({updateDimensionProperties:{range:{sheetId:id,dimension:"COLUMNS",startIndex:1,endIndex:2},properties:{pixelSize:170},fields:"pixelSize"}});
+   fr.push({updateSheetProperties:{properties:{sheetId:id,gridProperties:{frozenRowCount:3,frozenColumnCount:2}},fields:"gridProperties.frozenRowCount,gridProperties.frozenColumnCount"}});});
+   await gapi(base+":batchUpdate",{method:"POST",body:JSON.stringify({requests:fr})}).catch(()=>{});}
   lastSent=str;localStorage.setItem("hk_last",str);
   setSt("✓ Sheet पर सेव "+new Date().toLocaleTimeString("hi-IN",{hour:"2-digit",minute:"2-digit"}),"#b9f6ca");
   if(!silent)alert("आपकी Google Sheet में सेव हो गया");
